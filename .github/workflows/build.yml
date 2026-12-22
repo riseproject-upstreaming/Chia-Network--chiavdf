@@ -27,19 +27,12 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - name: macOS
-            matrix: macos
-            runs-on:
-              arm: macos-15
-              intel: macos-15-intel
-            cibw-archs-macos:
-              arm: arm64
-              intel: x86_64
           - name: Ubuntu
             matrix: ubuntu
             runs-on:
               arm: ubuntu-24.04-arm
               intel: ubuntu-latest
+              riscv: ubuntu-24.04-riscv
           - name: Windows
             matrix: windows
             runs-on:
@@ -78,6 +71,8 @@ jobs:
             matrix: arm
           - name: Intel
             matrix: intel
+          - name: RISC-V
+            matrix: riscv
         exclude:
           # Only partial entries are required here by GitHub Actions so generally I
           # only specify the `matrix:` entry.  The super linter complains so for now
@@ -91,6 +86,14 @@ jobs:
             arch:
               name: ARM
               matrix: arm
+          - os:
+              name: Windows
+              matrix: windows
+              runs-on:
+                intel: windows-latest
+            arch:
+              name: RISC-V
+              matrix: riscv
 
     steps:
     - name: Clean workspace
@@ -106,10 +109,17 @@ jobs:
       uses: ./.github/actions/install-macos-intel-deps
 
     - uses: Chia-Network/actions/setup-python@main
+      if: matrix.arch.matrix != 'riscv'
       with:
         # cibuildwheel v3 requires Python >= 3.11 for the build host.
         # Keep wheel target selection via CIBW_BUILD so cp310 wheels still build.
         python-version: '3.12'
+
+    - uses: actions/setup-python@v7.1.0
+      if: matrix.arch.matrix == 'riscv'
+      with:
+        python-version: '3.12'
+        mirror: https://raw.githubusercontent.com/riseproject-dev/python-versions/main
 
     - name: Install pipx
       run: |
@@ -122,6 +132,7 @@ jobs:
         CIBW_BUILD: ${{ matrix.python.cibw-build }}
         CIBW_MANYLINUX_AARCH64_IMAGE: ${{ matrix.python.manylinux }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.python.manylinux }}
+        CIBW_MANYLINUX_RISCV64_IMAGE: manylinux_2_39
         CIBW_ENABLE: cpython-prerelease
       run:
         pipx run --spec=${{ matrix.python.cibuildwheel }} cibuildwheel --output-dir dist 2>&1

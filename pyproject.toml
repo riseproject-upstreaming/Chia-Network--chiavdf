@@ -15,20 +15,31 @@ skip = "cp31?t-* *-manylinux_i686 *-win32 *-musllinux_*"
 environment = "BUILD_VDF_CLIENT=N"
 build-verbosity = 0
 before-all = """
-yum -y install epel-release \
-&& echo "epel-release installed" \
-&& yum -y install boost-devel lzip \
-&& echo "boost-devel and lzip installed" \
-&& curl -L https://download.chia.net/vdf/gmp-6.3.0.tar.lz -o gmp-6.3.0.tar.lz \
-&& echo "be5c908a7a836c3a9bd9d62aa58563c5e9e7fef94c43a7f42dbc35bb6d02733c  gmp-6.3.0.tar.lz" | sha256sum -c - \
-&& tar x --lzip -f gmp-6.3.0.tar.lz \
-&& rm gmp-6.3.0.tar.lz \
-&& cd gmp-6.3.0 \
-&& patch < ../src/lib/gmp-6.3.0.diff  \
-&& ./configure --enable-fat --enable-cxx \
-&& make && make install && cd .. && rm -rf gmp-6.3.0 \
-&& cmake --version \
-&& uname -a \
+set -eu
+if [ "$(uname -m)" = "riscv64" ]; then
+  yum -y install boost-devel bsdtar
+  echo "boost-devel and bsdtar installed"
+else
+  yum -y install epel-release
+  echo "epel-release installed"
+  yum -y install boost-devel lzip
+  echo "boost-devel and lzip installed"
+fi
+curl -L https://download.chia.net/vdf/gmp-6.3.0.tar.lz -o gmp-6.3.0.tar.lz
+echo "be5c908a7a836c3a9bd9d62aa58563c5e9e7fef94c43a7f42dbc35bb6d02733c  gmp-6.3.0.tar.lz" | sha256sum -c -
+if [ "$(uname -m)" = "riscv64" ]; then
+  bsdtar -xf gmp-6.3.0.tar.lz
+else
+  tar x --lzip -f gmp-6.3.0.tar.lz
+fi
+rm gmp-6.3.0.tar.lz
+cd gmp-6.3.0
+patch -p1 < ../src/lib/gmp-6.3.0.diff
+./configure --enable-fat --enable-cxx
+make && make install
+cd .. && rm -rf gmp-6.3.0
+cmake --version
+uname -a
 """
 before-build = "python -m pip install --upgrade pip"
 
